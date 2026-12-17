@@ -135,6 +135,7 @@ const Map = {
     edgeBuffer: 0, // Buffer for the map container
     animationFrameId: null, // To store the animation frame ID for Map sizing
     isDataInitialized: false, // To track if the data has been initialized
+    dataLoadFailed: false, // To track if data loading failed with no fallback
     nodeSize: 36, // Default node size
     previousNodes: new Set(), // To store the previous nodes for comparison
     previousLinks: new Set(), // To store the previous links for comparison
@@ -188,12 +189,15 @@ const Map = {
         if (this.isDataInitialized) {
             this.setupMap(initialUri, sliderValue);
         } else {
+            this.dataLoadFailed = false;
             this.setUpListeners();
             Data.buildData().then((result) => {
                 console.log('🎯 Map received data:', result);
                 
                 if (!result) {
                     console.error('❌ Data.buildData() returned undefined!');
+                    this.dataLoadFailed = true;
+                    Page.populateHomePageIndex();
                     return;
                 }
                 
@@ -201,6 +205,8 @@ const Map = {
                 
                 if (!data || dataSource === 'none') {
                     console.warn('[Map] No portfolio data available. Details: window.__portfolio');
+                    this.dataLoadFailed = true;
+                    Page.populateHomePageIndex();
                     return;
                 }
                 
@@ -213,6 +219,7 @@ const Map = {
                 this.data = data;
                 this.uniqueDates = uniqueDates;
                 this.isDataInitialized = true;
+                this.dataLoadFailed = false;
                 this.graphFlagSource = null; // re-resolve against the data we just loaded
                 
                 // Console/debug only - never rendered into the page
@@ -224,6 +231,8 @@ const Map = {
                 this.setupMap(initialUri, sliderValue);
             }).catch(error => {
                 console.error('❌ Error in Map.initialize:', error);
+                this.dataLoadFailed = true;
+                Page.populateHomePageIndex();
             });
         }
 
@@ -398,6 +407,7 @@ const Map = {
 
         window.addEventListener('resize', Map.debounce(() => {
             const mapContainer = document.querySelector('.map-container');
+            if (!mapContainer) return;
             const mapWidthMultiplier = mapContainer.dataset.widthMultiplier || 1;
             Map.resizeMap(mapWidthMultiplier);
         }, 200));
@@ -1065,14 +1075,25 @@ const Map = {
             this.animationFrameId = null;
         }
 
+        if (!Map.simulation) {
+            return;
+        }
+
         const mapContainer = document.querySelector('.map-container');
-        const pageContainers = document.querySelectorAll('.page');
+        if (!mapContainer) {
+            return;
+        }
         mapContainer.dataset.widthMultiplier = widthMultiplier;
         const initialWidth = mapContainer.clientWidth;
 		const targetWidth = window.innerWidth > 768 ? window.innerWidth * 0.6 * widthMultiplier : window.innerWidth * widthMultiplier;
         const startTime = performance.now();
 
         const animate = (currentTime) => {
+            if (!Map.simulation) {
+                this.animationFrameId = null;
+                return;
+            }
+
             const elapsedTime = currentTime - startTime;
             const progress = Math.min(elapsedTime / duration, 1);
             const easedProgress = this.easeOutExpo(progress);
@@ -1082,9 +1103,11 @@ const Map = {
             // mapContainer.style.width = `${currentWidth}px`;
 
             const svgElement = document.querySelector('svg.map-lines');
-            // Keep SVG at full viewport size - branches can render anywhere
-            svgElement.setAttribute('width', window.innerWidth);
-            svgElement.setAttribute('height', window.innerHeight);
+            if (svgElement) {
+                // Keep SVG at full viewport size - branches can render anywhere
+                svgElement.setAttribute('width', window.innerWidth);
+                svgElement.setAttribute('height', window.innerHeight);
+            }
 
             // Keep center slightly right of center (63% of viewport)
             const centerX = window.innerWidth > 768 ? window.innerWidth * 0.63 : window.innerWidth / 2;
