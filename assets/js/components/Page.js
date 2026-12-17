@@ -22,15 +22,18 @@ const Page = {
 	},
 
 	populateHomePageIndex() {
-		// Populate the homepage index tab with root node data from Supabase
-		console.log('📝 Populating homepage index with root node data');
-		
-		if (!Map.isDataInitialized || !Map.data || !Map.data.uuid) {
-			console.log('⚠️ Map data not yet loaded, will retry...');
-			// Retry after a short delay if data isn't loaded yet
-			setTimeout(() => this.populateHomePageIndex(), 100);
+		if (Map.dataLoadFailed) {
+			this.renderHomePageUnavailable();
 			return;
 		}
+
+		if (!Map.isDataInitialized || !Map.data || !Map.data.uuid) {
+			// Map.initialize() calls populateHomePageIndex() once data finishes loading.
+			return;
+		}
+
+		// Populate the homepage index tab with root node data from Supabase
+		console.log('📝 Populating homepage index with root node data');
 
 		const rootNode = Map.data;
 		
@@ -50,6 +53,27 @@ const Page = {
 		this.animatePageHeight();
 
 		console.log('✅ All homepage tabs populated');
+	},
+
+	renderHomePageUnavailable() {
+		const indexTabContent = document.querySelector('.page-index .page-tab:first-child .tab-content');
+		if (indexTabContent) {
+			indexTabContent.innerHTML = '<p>Portfolio content is temporarily unavailable. Please try again later.</p>';
+		}
+
+		const emptyLists = [
+			['initiatives-list', 'No initiatives available'],
+			['work-list', 'No work positions available'],
+			['paths-list', 'No paths available']
+		];
+		emptyLists.forEach(([id, message]) => {
+			const list = document.getElementById(id);
+			if (list) {
+				list.innerHTML = `<li>${message}</li>`;
+			}
+		});
+
+		this.animatePageHeight();
 	},
 
 	populateIndexTab(rootNode) {
@@ -1182,10 +1206,12 @@ const Page = {
 	animatePageHeight() {
 		const mainContent = document.querySelector('.main-content');
 		const mainContentInner = document.querySelector('.main-content-inner');
+		if (!mainContent || !mainContentInner) return;
 		const heightFrom = mainContent.offsetHeight;
 		let heightTo = mainContentInner.offsetHeight + 1;
 
-		const maxHeight = window.innerWidth > 768 ? window.innerHeight * 0.8 : window.innerHeight * 0.95 - document.querySelector('.header-content').offsetHeight;
+		const headerHeight = document.querySelector('.header-content')?.offsetHeight || 0;
+		const maxHeight = window.innerWidth > 768 ? window.innerHeight * 0.8 : window.innerHeight * 0.95 - headerHeight;
 
 		const delay = Page.firstLoad && window.innerWidth > 768 ? 1500 : 10;
 		Page.firstLoad = false;
@@ -1200,7 +1226,7 @@ const Page = {
 		// Allow the DOM to process the initial height setting
 		setTimeout(() => {
 			mainContent.style.height = `${heightTo}px`;
-			document.querySelector('.page').classList.add('show-gradient');
+			document.querySelector('.page')?.classList.add('show-gradient');
 			setTimeout(() => {
 				// mainContent.style.overflow = 'auto';
 			}, 800)
