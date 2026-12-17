@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import Map from '../assets/js/components/Map.js';
 import Router from '../assets/js/utils/Router.js';
 
 describe('Router.navigate', () => {
@@ -12,7 +13,7 @@ describe('Router.navigate', () => {
         const pushStateSpy = vi.spyOn(window.history, 'pushState');
 
         expect(() => Router.navigate({}, '/')).not.toThrow();
-        expect(pushStateSpy).toHaveBeenCalledWith({ sliderValue: '3' }, '', '/');
+        expect(pushStateSpy).toHaveBeenCalledWith({ sliderValue: '3', uri: '/' }, '', '/');
         expect(window.location.pathname).toBe('/');
     });
 
@@ -20,7 +21,7 @@ describe('Router.navigate', () => {
         const pushStateSpy = vi.spyOn(window.history, 'pushState');
 
         expect(() => Router.navigate({}, '/nodes/industry')).not.toThrow();
-        expect(pushStateSpy).toHaveBeenCalledWith({ sliderValue: '3' }, '', '/nodes/industry');
+        expect(pushStateSpy).toHaveBeenCalledWith({ sliderValue: '3', uri: 'nodes/industry' }, '', '/nodes/industry');
         expect(window.location.pathname).toBe('/nodes/industry');
     });
 
@@ -28,7 +29,7 @@ describe('Router.navigate', () => {
         const pushStateSpy = vi.spyOn(window.history, 'pushState');
 
         Router.navigate({}, 'nodes/industry');
-        expect(pushStateSpy).toHaveBeenCalledWith({ sliderValue: '3' }, '', '/nodes/industry');
+        expect(pushStateSpy).toHaveBeenCalledWith({ sliderValue: '3', uri: 'nodes/industry' }, '', '/nodes/industry');
         expect(window.location.pathname).toBe('/nodes/industry');
     });
 
@@ -39,9 +40,9 @@ describe('Router.navigate', () => {
         Router.navigate({}, null);
         Router.navigate({}, undefined);
 
-        expect(pushStateSpy).toHaveBeenNthCalledWith(1, { sliderValue: '3' }, '', '/');
-        expect(pushStateSpy).toHaveBeenNthCalledWith(2, { sliderValue: '3' }, '', '/');
-        expect(pushStateSpy).toHaveBeenNthCalledWith(3, { sliderValue: '3' }, '', '/');
+        expect(pushStateSpy).toHaveBeenNthCalledWith(1, { sliderValue: '3', uri: '' }, '', '/');
+        expect(pushStateSpy).toHaveBeenNthCalledWith(2, { sliderValue: '3', uri: '' }, '', '/');
+        expect(pushStateSpy).toHaveBeenNthCalledWith(3, { sliderValue: '3', uri: '' }, '', '/');
     });
 
     it('avoids duplicate slashes when basePath has a subpath', () => {
@@ -53,10 +54,10 @@ describe('Router.navigate', () => {
         Router.navigate({}, 'nodes/industry');
         Router.navigate({}, '');
 
-        expect(pushStateSpy).toHaveBeenNthCalledWith(1, { sliderValue: '3' }, '', '/portfolio/');
-        expect(pushStateSpy).toHaveBeenNthCalledWith(2, { sliderValue: '3' }, '', '/portfolio/nodes/industry');
-        expect(pushStateSpy).toHaveBeenNthCalledWith(3, { sliderValue: '3' }, '', '/portfolio/nodes/industry');
-        expect(pushStateSpy).toHaveBeenNthCalledWith(4, { sliderValue: '3' }, '', '/portfolio/');
+        expect(pushStateSpy).toHaveBeenNthCalledWith(1, { sliderValue: '3', uri: '/' }, '', '/portfolio/');
+        expect(pushStateSpy).toHaveBeenNthCalledWith(2, { sliderValue: '3', uri: 'nodes/industry' }, '', '/portfolio/nodes/industry');
+        expect(pushStateSpy).toHaveBeenNthCalledWith(3, { sliderValue: '3', uri: 'nodes/industry' }, '', '/portfolio/nodes/industry');
+        expect(pushStateSpy).toHaveBeenNthCalledWith(4, { sliderValue: '3', uri: '' }, '', '/portfolio/');
     });
 
     it('strips multiple leading slashes', () => {
@@ -65,7 +66,39 @@ describe('Router.navigate', () => {
         expect(() => Router.navigate({}, '///')).not.toThrow();
         expect(() => Router.navigate({}, '///nodes/industry')).not.toThrow();
 
-        expect(pushStateSpy).toHaveBeenNthCalledWith(1, { sliderValue: '3' }, '', '/');
-        expect(pushStateSpy).toHaveBeenNthCalledWith(2, { sliderValue: '3' }, '', '/nodes/industry');
+        expect(pushStateSpy).toHaveBeenNthCalledWith(1, { sliderValue: '3', uri: '/' }, '', '/');
+        expect(pushStateSpy).toHaveBeenNthCalledWith(2, { sliderValue: '3', uri: 'nodes/industry' }, '', '/nodes/industry');
+    });
+});
+
+describe('Router.routeBack', () => {
+    beforeEach(() => {
+        Router.basePath = window.location.origin;
+        window.history.replaceState({}, '', '/');
+    });
+
+    it('restores Home content when popping back to a root-page history entry', () => {
+        const initSpy = vi.spyOn(Map, 'initialize').mockImplementation(() => {});
+
+        Router.routeBack({ state: { sliderValue: '3', uri: '/' } });
+
+        expect(initSpy).toHaveBeenCalledWith('/', 3);
+    });
+
+    it('restores the bare graph when popping back to a reset history entry', () => {
+        const initSpy = vi.spyOn(Map, 'initialize').mockImplementation(() => {});
+
+        Router.routeBack({ state: { sliderValue: '3', uri: '' } });
+
+        expect(initSpy).toHaveBeenCalledWith(null, 3);
+    });
+
+    it('restores nested node pages from the pathname', () => {
+        const initSpy = vi.spyOn(Map, 'initialize').mockImplementation(() => {});
+        window.history.replaceState({}, '', '/nodes/industry');
+
+        Router.routeBack({ state: { sliderValue: '4', uri: 'nodes/industry' } });
+
+        expect(initSpy).toHaveBeenCalledWith('nodes/industry', 4);
     });
 });
