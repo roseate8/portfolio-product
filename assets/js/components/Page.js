@@ -7,6 +7,7 @@ import Slider from './Slider.js';
 import Analytics, { EXPANSION_TYPES, CLICK_TYPES } from '../utils/Analytics.js';
 import { sanitizeHTML, sanitizeURL, sanitizeText } from '../utils/sanitize.js';
 import { showMobileContent } from '../utils/MobileView.js';
+import { formatDateRange } from '../utils/date.js';
 
 const Page = {
 
@@ -250,36 +251,7 @@ const Page = {
 	},
 
 	formatDateRange(originDate, endDate) {
-		if (!originDate) return '';
-
-		const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-		const start = new Date(originDate);
-		const startMonth = start.getMonth();
-		const startYear = start.getFullYear();
-
-		if (!endDate) {
-			// Year-only storage: Jan 1 start with no end → "YYYY–Present"
-			if (startMonth === 0) return `${startYear}–Present`;
-			return `${months[startMonth]} ${startYear}–Present`;
-		}
-
-		const end = new Date(endDate);
-		const endMonth = end.getMonth();
-		const endYear = end.getFullYear();
-
-		// Year-only range: Jan–Dec (regardless of span)
-		if (startMonth === 0 && endMonth === 11) {
-			if (startYear === endYear) return `${startYear}`;
-			return `${startYear}–${endYear}`;
-		}
-
-		// Same year, different months
-		if (startYear === endYear) {
-			return `${months[startMonth]}–${months[endMonth]} ${startYear}`;
-		}
-
-		// Different years
-		return `${months[startMonth]} ${startYear}–${months[endMonth]} ${endYear}`;
+		return formatDateRange(originDate, endDate);
 	},
 
 	extractFirstSentence(htmlContent) {
