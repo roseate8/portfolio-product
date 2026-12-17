@@ -577,7 +577,10 @@ const Page = {
 					};
 
 					img.addEventListener('load', showMedia);
-					img.src = item.smallImage;
+					const safeSrc = sanitizeURL(item.smallImage);
+					if (safeSrc) {
+						img.src = safeSrc;
+					}
 
 					if (img.complete && img.naturalWidth > 0) {
 						showMedia();
