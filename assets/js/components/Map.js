@@ -139,6 +139,8 @@ const Map = {
     previousNodes: new Set(), // To store the previous nodes for comparison
     previousLinks: new Set(), // To store the previous links for comparison
     graphFlagSource: null, // 'database' | 'legacy', resolved on first use per data load
+    isEverythingMode: false, // Full-graph overview toggled via the 'e' shortcut
+    _keydownHandler: null, // Bound document keydown listener (registered once)
 
     // =======================================================================
     // GRAPH VISIBILITY FLAGS
@@ -185,6 +187,8 @@ const Map = {
     },
 
     initialize(initialUri = null, sliderValue = null) {
+        this.ensureKeydownListener();
+
         if (this.isDataInitialized) {
             this.setupMap(initialUri, sliderValue);
         } else {
@@ -226,21 +230,79 @@ const Map = {
                 console.error('❌ Error in Map.initialize:', error);
             });
         }
-
-
-
-        document.addEventListener('keydown', (event) => {
-            if (event.key === 'e') {
-                this.renderMap(this.data, true);
-                document.body.classList.add('everything');
-            }
-        });
-
     },
 
+    ensureKeydownListener() {
+        if (this._keydownHandler) return;
+        this._keydownHandler = (event) => this.handleKeydown(event);
+        document.addEventListener('keydown', this._keydownHandler);
+    },
 
+    handleKeydown(event) {
+        if (!this.isDataInitialized || !this.data || !this.data.uri) return;
+        if (event.ctrlKey || event.metaKey || event.altKey) return;
+
+        const target = event.target;
+        if (
+            target &&
+            (target.tagName === 'INPUT' ||
+                target.tagName === 'TEXTAREA' ||
+                target.tagName === 'SELECT' ||
+                target.isContentEditable)
+        ) {
+            return;
+        }
+
+        if (event.key === 'e' || event.key === 'E') {
+            this.toggleEverythingMode();
+        } else if (event.key === 'Escape' && this.isEverythingMode) {
+            this.exitEverythingMode();
+        }
+    },
+
+    enterEverythingMode() {
+        if (!this.isDataInitialized || !this.data || !this.data.uri) return;
+        this.isEverythingMode = true;
+        document.body.classList.add('everything');
+        this.renderMap(this.data, true);
+    },
+
+    exitEverythingMode({ restoreView = true } = {}) {
+        const wasActive = this.isEverythingMode || document.body.classList.contains('everything');
+        this.isEverythingMode = false;
+        document.body.classList.remove('everything');
+
+        if (!wasActive || !restoreView || !this.isDataInitialized) return;
+
+        if (Map.currentNode) {
+            this.filterAndRender(Map.currentNode);
+        } else if (this.uniqueDates.length > 0) {
+            const sliderEl = document.querySelector('.date-slider');
+            let selectedDate = this.uniqueDates[this.uniqueDates.length - 1];
+            if (sliderEl) {
+                const stepCount = parseInt(sliderEl.max, 10);
+                const stepToDateIndex = Slider.generateStepToDateIndexMap(stepCount);
+                const dateIndex = stepToDateIndex[sliderEl.value];
+                if (dateIndex !== undefined && this.uniqueDates[dateIndex]) {
+                    selectedDate = this.uniqueDates[dateIndex];
+                }
+            }
+            this.updateMap(selectedDate);
+        } else {
+            this.renderMap(this.data);
+        }
+    },
+
+    toggleEverythingMode() {
+        if (this.isEverythingMode || document.body.classList.contains('everything')) {
+            this.exitEverythingMode();
+        } else {
+            this.enterEverythingMode();
+        }
+    },
 
     setupMap(initialUri, sliderValue) {
+        this.exitEverythingMode({ restoreView: false });
         if (this.uniqueDates.length === 0) {
             document.querySelector('.slider-container')?.remove();
             this.renderMap(this.data);
@@ -287,6 +349,8 @@ const Map = {
     },
 
     setUpListeners() {
+        this.ensureKeydownListener();
+
         d3.select('.map-container').on('click', (event) => {
 
             const clickedElement = event.target.closest('.node');
@@ -301,18 +365,21 @@ const Map = {
                     // If clicking the same node again (to deselect it), reset the map
                     if (Map.currentNode && Map.currentNode.uri === clickedNode.uri) {
                         console.log('🔄 Same node clicked - resetting map');
+                        this.exitEverythingMode({ restoreView: false });
                         Map.resetMap();
                         Page.closePage();
                     } 
                     // If clicking root node while another node is selected, reset to root view
                     else if (isRootNode && Map.currentNode) {
                         console.log('🏠 Root node clicked - resetting to root view');
+                        this.exitEverythingMode({ restoreView: false });
                         Map.resetMap();
                         Page.closePage();
                     }
                     // If clicking root node with nothing selected, open root page
                     else if (isRootNode && !Map.currentNode) {
                         console.log('📄 Opening root node page');
+                        this.exitEverythingMode({ restoreView: true });
                         // Track node view
                         Analytics.trackNodeViewed(clickedNode, VIEW_SOURCES.GRAPH_CLICK, Map.currentNode);
                         const sliderValue = document.querySelector('.date-slider').value;
@@ -323,6 +390,7 @@ const Map = {
                     // New non-root node clicked - open its page and filter
                     else {
                         console.log('📄 Opening page for:', clickedNode.title);
+                        this.exitEverythingMode({ restoreView: false });
                         // Track node view
                         Analytics.trackNodeViewed(clickedNode, VIEW_SOURCES.GRAPH_CLICK, Map.currentNode);
                         const sliderValue = document.querySelector('.date-slider').value;
@@ -343,6 +411,7 @@ const Map = {
                 const clickedNode = this.findNodeById(this.data, clickedUri);
 
                 if (clickedNode) {
+                    this.exitEverythingMode({ restoreView: false });
                     // Track node view from index link
                     Analytics.trackNodeViewed(clickedNode, VIEW_SOURCES.INDEX_LINK, Map.currentNode);
                     const sliderValue = document.querySelector('.date-slider').value;
@@ -371,6 +440,7 @@ const Map = {
                 const destinationNode = this.findNodeById(this.data, destinationUri);
 
                 if (destinationNode) {
+                    this.exitEverythingMode({ restoreView: false });
                     // Track analytics before navigation
                     Analytics.trackNodeViewed(destinationNode, VIEW_SOURCES.BREADCRUMB, Map.currentNode);
                     
@@ -405,6 +475,7 @@ const Map = {
     },
 
     resetMap() {
+        this.exitEverythingMode({ restoreView: false });
         // If the clicked node is the current node, reset the filters
         // Reset the filters to the slider's input value
         const sliderValue = document.querySelector('.date-slider').value;
@@ -442,7 +513,9 @@ const Map = {
         // -----------------------------------------------------------------------
         // POSITIONING: Where the graph center is located
         // -----------------------------------------------------------------------
-        const centerX = window.innerWidth > 768 ? window.innerWidth * Map.config.centerXMultiplier : width / 2;
+        const centerX = (window.innerWidth > 768 && !everything)
+            ? window.innerWidth * Map.config.centerXMultiplier
+            : width / 2;
         const centerY = height / 2;
 
         // -----------------------------------------------------------------------
@@ -529,7 +602,7 @@ const Map = {
                 d.y = centerY + offset.y;
 
                 // Apply boundary constraints from config
-                const minX = window.innerWidth > 768
+                const minX = (window.innerWidth > 768 && !everything)
                     ? window.innerWidth * Map.config.bounds.minXMultiplier
                     : Map.config.bounds.minXMobile;
                 const maxX = width - Map.config.bounds.edgeBuffer;
@@ -1087,7 +1160,9 @@ const Map = {
             svgElement.setAttribute('height', window.innerHeight);
 
             // Keep center slightly right of center (63% of viewport)
-            const centerX = window.innerWidth > 768 ? window.innerWidth * 0.63 : window.innerWidth / 2;
+            const centerX = (window.innerWidth > 768 && !this.isEverythingMode)
+                ? window.innerWidth * 0.63
+                : window.innerWidth / 2;
             const centerY = window.innerHeight / 2;
             Map.simulation.force("center", d3.forceCenter(centerX, centerY));
             Map.simulation.alpha(0.3).restart();
