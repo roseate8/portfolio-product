@@ -6,6 +6,7 @@ import Data from '../utils/Data.js';
 import Slider from './Slider.js';
 import Page from './Page.js';
 import Analytics, { VIEW_SOURCES } from '../utils/Analytics.js';
+import { sanitizeText } from '../utils/sanitize.js';
 
 const mapContainer = document.querySelector('.map-container');
 
@@ -756,7 +757,7 @@ const Map = {
         // Add labels to the nodes
         nodeEnter.append('span')
             .attr('class', 'node-label')
-            .html(d => `<h2>${d.data.title}</h2><br><h3>${d.data.summary}</h3>`);
+            .html(d => `<h2>${sanitizeText(d.data.title)}</h2><br><h3>${sanitizeText(d.data.summary)}</h3>`);
 
         // Update existing nodes - only update attributes, don't touch visibility classes
         node
@@ -764,7 +765,7 @@ const Map = {
             .attr('data-uri', d => d.data.uri)
             .attr('data-url', d => d.data.isExternalLink === true || d.data.isExternalLink === "true" ? d.data.url : null)
             .select('.node-label')
-            .html(d => `<span><h2>${d.data.title}</h2><br><h3>${d.data.summary}</h3></span>`);
+            .html(d => `<span><h2>${sanitizeText(d.data.title)}</h2><br><h3>${sanitizeText(d.data.summary)}</h3></span>`);
         
         Map.simulation
             .nodes(nodes)
