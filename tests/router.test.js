@@ -102,3 +102,35 @@ describe('Router.routeBack', () => {
         expect(initSpy).toHaveBeenCalledWith('nodes/industry', 4);
     });
 });
+
+describe('Map.setCurrentNodeByUri', () => {
+    beforeEach(() => {
+        Map.data = {
+            uuid: 'root-0',
+            uri: '/',
+            title: 'Root',
+            children: [
+                { uuid: 'child-1', uri: 'nodes/industry', title: 'Industry', children: [] }
+            ]
+        };
+        Map.currentNode = null;
+    });
+
+    it('preserves the timeline-filtered graph when selecting the root node', () => {
+        const filterSpy = vi.spyOn(Map, 'filterAndRender').mockImplementation(() => {});
+
+        Map.setCurrentNodeByUri('/');
+
+        expect(Map.currentNode?.uuid).toBe('root-0');
+        expect(filterSpy).not.toHaveBeenCalled();
+    });
+
+    it('filters and renders the neighborhood when selecting a non-root node', () => {
+        const filterSpy = vi.spyOn(Map, 'filterAndRender').mockImplementation(() => {});
+
+        Map.setCurrentNodeByUri('nodes/industry');
+
+        expect(Map.currentNode?.uuid).toBe('child-1');
+        expect(filterSpy).toHaveBeenCalledWith(Map.data.children[0]);
+    });
+});

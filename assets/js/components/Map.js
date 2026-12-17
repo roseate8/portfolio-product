@@ -1048,7 +1048,10 @@ const Map = {
             // Track direct URL navigation
             Analytics.trackNodeViewed(node, VIEW_SOURCES.DIRECT_URL, null);
             Map.currentNode = node;
-            this.filterAndRender(node);
+            const isRootNode = node.uri === '/' || node.uuid === 'root-0';
+            if (!isRootNode) {
+                this.filterAndRender(node);
+            }
         } else {
             console.error('Node with URI not found:', uri);
         }
