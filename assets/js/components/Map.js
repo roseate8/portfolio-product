@@ -140,6 +140,7 @@ const Map = {
     previousLinks: new Set(), // To store the previous links for comparison
     graphFlagSource: null, // 'database' | 'legacy', resolved on first use per data load
     isEverythingMode: false, // Full-graph overview toggled via the 'e' shortcut
+    _lastNormalData: null, // Most recent non-everything graph data, restored on exit
     _keydownHandler: null, // Bound document keydown listener (registered once)
 
     // =======================================================================
@@ -253,7 +254,7 @@ const Map = {
             return;
         }
 
-        if (event.key === 'e' || event.key === 'E') {
+        if (!event.repeat && (event.key === 'e' || event.key === 'E')) {
             this.toggleEverythingMode();
         } else if (event.key === 'Escape' && this.isEverythingMode) {
             this.exitEverythingMode();
@@ -274,7 +275,13 @@ const Map = {
 
         if (!wasActive || !restoreView || !this.isDataInitialized) return;
 
-        if (Map.currentNode) {
+        if (this._lastNormalData) {
+            this.renderMap(this._lastNormalData);
+            return;
+        }
+
+        const isRootNode = Map.currentNode && (Map.currentNode.uri === '/' || Map.currentNode.uuid === 'root-0');
+        if (Map.currentNode && !isRootNode) {
             this.filterAndRender(Map.currentNode);
         } else if (this.uniqueDates.length > 0) {
             const sliderEl = document.querySelector('.date-slider');
@@ -489,6 +496,9 @@ const Map = {
     },
 
     renderMap(filteredNodes = null, everything = false) {
+        if (!everything) {
+            this._lastNormalData = filteredNodes;
+        }
         console.log('🎨 renderMap called');
         console.log('🎨 filteredNodes:', filteredNodes);
         console.log('🎨 filteredNodes.children:', filteredNodes?.children);

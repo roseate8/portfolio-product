@@ -41,6 +41,7 @@ describe('everything view (e key) and keydown listener lifecycle', () => {
         Map.currentNode = null;
         Map.graphFlagSource = null;
         Map.isEverythingMode = false;
+        Map._lastNormalData = null;
 
         vi.spyOn(Page, 'openPage').mockImplementation(() => {});
         vi.spyOn(Page, 'closePage').mockImplementation(() => {});
@@ -158,5 +159,35 @@ describe('everything view (e key) and keydown listener lifecycle', () => {
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', bubbles: true }));
         expect(document.body.classList.contains('everything')).toBe(false);
         expect(renderMapSpy).not.toHaveBeenCalled();
+    });
+
+    it('ignores repeated keydown events when holding e', () => {
+        Map.initialize();
+        renderMapSpy.mockClear();
+
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', repeat: false, bubbles: true }));
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', repeat: true, bubbles: true }));
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', repeat: true, bubbles: true }));
+
+        expect(document.body.classList.contains('everything')).toBe(true);
+        expect(renderMapSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('restores the homepage graph (including homepage-pinned descendants) after clicking root', () => {
+        Map.initialize();
+        Map.currentNode = tree; // homepage root selected without re-filtering
+        renderMapSpy.mockClear();
+
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', bubbles: true }));
+        expect(document.body.classList.contains('everything')).toBe(true);
+
+        renderMapSpy.mockClear();
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        expect(document.body.classList.contains('everything')).toBe(false);
+        expect(renderMapSpy).toHaveBeenCalledTimes(1);
+
+        const restoredTree = renderMapSpy.mock.calls[0][0];
+        const uuids = (node) => [node.uuid, ...(node.children || []).flatMap(uuids)];
+        expect(uuids(restoredTree)).toContain('ts-path');
     });
 });
