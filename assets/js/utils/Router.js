@@ -31,11 +31,17 @@ const Router = {
         Page.initialize(path);
     },
 
-    navigate(state = {}, path) {
+    navigate(state = {}, path = '') {
         const sliderValue = document.querySelector('.date-slider') ? document.querySelector('.date-slider').value : 0;
-        state.sliderValue = sliderValue;
         const basePath = this.getBasePath();
-        history.pushState(state, '', basePath + path);
+        const normalizedPath = typeof path === 'string' ? path.replace(/^\/+/, '') : '';
+        const isRootUri = typeof path === 'string' && /^\/+$/.test(path);
+        const nextState = {
+            ...state,
+            sliderValue,
+            uri: isRootUri ? '/' : normalizedPath
+        };
+        history.pushState(nextState, '', basePath + normalizedPath);
     },
 
     route() {
@@ -45,8 +51,9 @@ const Router = {
 
         const state = history.state || {};
         const sliderValue = parseInt(state.sliderValue, 10) || null;
+        const targetPath = !path && state.uri === '/' ? '/' : path;
 
-        Router.determineView(path, sliderValue);
+        Router.determineView(targetPath, sliderValue);
     },
 
     routeBack(event) {
@@ -56,8 +63,9 @@ const Router = {
 
         const state = event.state || {};
         const sliderValue = parseInt(state.sliderValue, 10) || null;
+        const targetPath = !path && state.uri === '/' ? '/' : path;
 
-        Router.determineView(path, sliderValue);
+        Router.determineView(targetPath, sliderValue);
         
     },
 

@@ -380,7 +380,19 @@ const Map = {
                     
                     // Update application state
                     Map.currentNode = destinationNode;
-                    this.filterAndRender(destinationNode);
+                    const isRootDestination = destinationNode.uri === '/' || destinationNode.uuid === 'root-0';
+                    if (isRootDestination && sliderElement) {
+                        const stepCount = parseInt(sliderElement.max, 10);
+                        const stepToDateIndex = Slider.generateStepToDateIndexMap(stepCount);
+                        const selectedDate = this.uniqueDates[stepToDateIndex[currentSliderValue]];
+                        if (selectedDate) {
+                            this.updateMap(selectedDate);
+                        } else {
+                            this.filterAndRender(destinationNode);
+                        }
+                    } else {
+                        this.filterAndRender(destinationNode);
+                    }
                     
                     // Update URL and render the page
                     Router.navigate({ sliderValue: currentSliderValue }, destinationUri);
@@ -1048,7 +1060,10 @@ const Map = {
             // Track direct URL navigation
             Analytics.trackNodeViewed(node, VIEW_SOURCES.DIRECT_URL, null);
             Map.currentNode = node;
-            this.filterAndRender(node);
+            const isRootNode = node.uri === '/' || node.uuid === 'root-0';
+            if (!isRootNode) {
+                this.filterAndRender(node);
+            }
         } else {
             console.error('Node with URI not found:', uri);
         }
