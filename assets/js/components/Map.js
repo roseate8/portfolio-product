@@ -1010,11 +1010,27 @@ const Map = {
             });
         }
     
-        // Add connected nodes
+        // Add connected nodes, skipping any node already present in the filtered
+        // tree (ancestors, clicked node, direct children, pinned grandchildren, or
+        // earlier connectedNodes entries) so D3 never renders duplicates.
         if (clickedNode.connectedNodes && clickedNode.connectedNodes.length > 0) {
+            const existingUuids = new Set();
+            const collectExistingUuids = (node) => {
+                if (node.uuid) existingUuids.add(node.uuid);
+                if (node.children) {
+                    node.children.forEach(collectExistingUuids);
+                }
+            };
+            ancestors.forEach(ancestor => {
+                if (ancestor.uuid) existingUuids.add(ancestor.uuid);
+            });
+            collectExistingUuids(clickedNodeCopy);
+
             clickedNode.connectedNodes.forEach(uuid => {
+                if (!uuid || existingUuids.has(uuid)) return;
                 const connectedNode = this.findNodeByUUID(this.data, uuid);
                 if (connectedNode) {
+                    existingUuids.add(uuid);
                     const connectedNodeCopy = { ...connectedNode, children: [], isConnected: true }; // Add isConnected flag
                     clickedNodeCopy.children.push(connectedNodeCopy);
                 }
