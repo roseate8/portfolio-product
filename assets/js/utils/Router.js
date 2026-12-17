@@ -31,11 +31,12 @@ const Router = {
         Page.initialize(path);
     },
 
-    navigate(state = {}, path) {
+    navigate(state = {}, path = '') {
         const sliderValue = document.querySelector('.date-slider') ? document.querySelector('.date-slider').value : 0;
         state.sliderValue = sliderValue;
         const basePath = this.getBasePath();
-        history.pushState(state, '', basePath + path);
+        const normalizedPath = typeof path === 'string' ? path.replace(/^\/+/, '') : '';
+        history.pushState(state, '', basePath + normalizedPath);
     },
 
     route() {
