@@ -659,24 +659,26 @@ const Map = {
         const linkEnter = link.enter().append("path")
             .attr("class", d => getLinkClasses(d))
             .attr("d", getPath)
-            .each(function(d, i) {
-                const initialClasses = getLinkClasses(d);
+            .each(function(d) {
                 const visibilityClasses = getNewLinkVisibilityClasses(d);
-                d3.select(this).attr("class", `${initialClasses}`);
                 if (visibilityClasses.includes('newly-visible')) {
                     // Links appear with their target node at the same random delay
                     const targetUri = d.target.data.uri;
                     const delay = childDelays[targetUri] || getRootDelay();
                     setTimeout(() => {
-                        d3.select(this).attr("class", `${initialClasses} ${visibilityClasses}`);
+                        const el = d3.select(this);
+                        if (!el.classed('previously-visible')) {
+                            el.classed('link-visible', true).classed('newly-visible', true);
+                        }
                     }, delay);
                 } else {
-                    d3.select(this).attr("class", `${initialClasses} ${visibilityClasses}`);
+                    d3.select(this).classed('link-visible', true);
                 }
             });
 
-        // Update existing links - only update path, don't touch visibility classes
+        // Update existing links (getLinkClasses preserves visibility via previously-visible)
         link
+            .attr("class", d => getLinkClasses(d))
             .attr("d", getPath);
 
 
@@ -722,18 +724,20 @@ const Map = {
             .attr('data-theme-id', d => d.data.themeId)
             .attr('data-uri', d => d.data.uri)
             .attr('data-url', d => d.data.isExternalLink === true || d.data.isExternalLink === "true" ? d.data.url : null)
-            .each(function(d, i) {
-                const initialClasses = getNodeClasses(d);
+            .attr('class', d => getNodeClasses(d))
+            .each(function(d) {
                 const visibilityClasses = getNewNodeVisibilityClasses(d);
-                d3.select(this).attr("class", `${initialClasses}`);
                 if (visibilityClasses.includes('newly-visible')) {
                     // Get the pre-generated random delay for this node
                     const delay = childDelays[d.data.uri] || getRootDelay();
                     setTimeout(() => {
-                        d3.select(this).attr("class", `${initialClasses} ${visibilityClasses}`);
+                        const el = d3.select(this);
+                        if (!el.classed('previously-visible')) {
+                            el.classed('node-visible', true).classed('newly-visible', true);
+                        }
                     }, delay);
                 } else {
-                    d3.select(this).attr("class", `${initialClasses} ${visibilityClasses}`);
+                    d3.select(this).classed('node-visible', true);
                 }
             })
             .call(d3.drag()
@@ -758,8 +762,9 @@ const Map = {
             .attr('class', 'node-label')
             .html(d => `<h2>${d.data.title}</h2><br><h3>${d.data.summary}</h3>`);
 
-        // Update existing nodes - only update attributes, don't touch visibility classes
+        // Update existing nodes (getNodeClasses preserves visibility via previously-visible)
         node
+            .attr('class', d => getNodeClasses(d))
             .attr('data-theme-id', d => d.data.themeId)
             .attr('data-uri', d => d.data.uri)
             .attr('data-url', d => d.data.isExternalLink === true || d.data.isExternalLink === "true" ? d.data.url : null)
